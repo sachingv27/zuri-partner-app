@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>ZURI Partner App</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <style>
+        :root { --app-height: 100vh; }
+        html, body { margin:0; padding:0; width:100%; height:100dvh; height:var(--app-height); font-family:'Lato',sans-serif; background:#f3f4f6; -webkit-tap-highlight-color:transparent; overflow:hidden; display:flex; flex-direction:column; }
+        .font-brand { font-family:'Cinzel',serif; }
+        .fade-in { animation: fadeIn 0.25s ease-out forwards; }
+        @keyframes fadeIn { 0% { opacity:0; transform:translateY(5px); } 100% { opacity:1; transform:translateY(0); } }
+        .auth-bg { background:linear-gradient(135deg, #3b0a6e 0%, #250b4a 100%); }
+        .glass-card { background:rgba(255,255,255,0.08); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,0.15); }
+        .glass-input { background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); color:white; }
+        .glass-input::placeholder { color:rgba(255,255,255,0.6); }
+        .glass-input:focus { border-color:#d8b4fe; outline:none; background:rgba(255,255,255,0.15); }
+        .app-header { background:linear-gradient(135deg, #5b21b6 0%, #4c1d95 100%); }
+        .scroll-area { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding-bottom:calc(120px + env(safe-area-inset-bottom)); }
+        .service-card { border:1.5px solid #e5e7eb; transition:all 0.2s; cursor:pointer; outline:none; }
+        .service-card:focus-visible { border-color:#8b5cf6; box-shadow:0 0 0 2px #d8b4fe; }
+        .service-card:active { transform:scale(0.98); }
+        .service-card.selected { border-color:#8b5cf6; background-color:#faf5ff; }
+        .custom-checkbox { width:22px; height:22px; border-radius:6px; border:2px solid #cbd5e1; display:flex; align-items:center; justify-content:center; }
+        .selected .custom-checkbox { background-color:#8b5cf6; border-color:#8b5cf6; }
+        .price-input { width:70px; text-align:right; background:transparent; font-weight:700; border-bottom:1px solid #cbd5e1; outline:none; font-family:monospace; font-size:16px; }
+        .hidden-view { display:none !important; }
+        .nav-item.active { color:#7c3aed; }
+        .loader { border:3px solid #f3f3f3; border-top:3px solid; border-radius:50%; width:16px; height:16px; animation:spin 1s linear infinite; display:inline-block; }
+        @keyframes spin { 0% { transform:rotate(0deg); } 100% { transform:rotate(360deg); } }
+        #toast { position:fixed; bottom:-100px; left:50%; transform:translateX(-50%); background:#1f2937; color:white; padding:12px 24px; border-radius:30px; font-size:14px; font-weight:bold; transition:bottom 0.3s; z-index:9999; display:flex; align-items:center; box-shadow:0 10px 25px rgba(0,0,0,0.2); white-space:nowrap; }
+        #toast.show { bottom:calc(100px + env(safe-area-inset-bottom)); }
+    </style>
+</head>
+<body>
+    <!-- AUTH SCREEN -->
+    <div id="authView" class="auth-bg fixed inset-0 z-50 flex flex-col items-center justify-center px-6 overflow-y-auto pb-10 hidden-view">
+        <div class="text-center mb-8 mt-10"><h1 class="text-6xl font-brand text-white tracking-widest drop-shadow-lg">ZURI</h1><p class="text-purple-200 text-xs font-bold tracking-[0.4em] mt-2 uppercase">Partner Access</p></div>
+        
+        <div id="loginForm" class="glass-card w-full max-w-sm rounded-3xl p-8 shadow-2xl fade-in">
+            <h2 class="text-2xl font-bold text-white mb-6 text-center tracking-wide">WELCOME BACK</h2>
+            <div class="space-y-4">
+                <input type="tel" aria-label="Mobile Number" id="loginMobile" placeholder="Mobile (10 Digits)" maxlength="10" required class="glass-input w-full rounded-xl px-4 py-3.5 text-lg" oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+                <input type="password" aria-label="Password" id="loginPass" placeholder="Password" required class="glass-input w-full rounded-xl px-4 py-3.5 text-lg">
+                <button type="button" onclick="window.login()" id="btnLogin" class="w-full bg-white text-purple-900 font-black py-4 rounded-xl shadow-lg mt-4 active:scale-95 text-lg">Unlock App</button>
+            </div>
+            <div class="mt-6 text-center"><button type="button" onclick="window.toggleAuth('register')" class="text-white font-bold underline text-sm">Create Account</button></div>
+        </div>
+
+        <div id="registerForm" class="glass-card w-full max-w-sm rounded-3xl p-8 shadow-2xl hidden-view fade-in">
+            <h2 class="text-2xl font-bold text-white mb-6 text-center tracking-wide">JOIN ZURI</h2>
+            <div class="space-y-3">
+                <input type="text" aria-label="Full Name" id="regName" placeholder="Full Name" required class="glass-input w-full rounded-xl px-4 py-3.5">
+                <input type="text" aria-label="Salon Name" id="regShop" placeholder="Salon Name" required class="glass-input w-full rounded-xl px-4 py-3.5 font-bold">
+                <input type="tel" aria-label="Mobile Number" id="regMobile" placeholder="Mobile (10 Digits)" maxlength="10" required class="glass-input w-full rounded-xl px-4 py-3.5" oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+                <input type="email" aria-label="Email Address" id="regEmail" placeholder="Email (For OTP)" required class="glass-input w-full rounded-xl px-4 py-3.5">
+                <input type="password" aria-label="Create Password" id="regPass" placeholder="Create Password" required class="glass-input w-full rounded-xl px-4 py-3.5">
+                <button type="button" onclick="window.reg()" id="btnRegister" class="w-full bg-gradient-to-r from-pink-500 to-purple-500 text-white font-black py-4 rounded-xl shadow-lg mt-2 active:scale-95 text-lg">Register Now</button>
+            </div>
+            <div class="mt-6 text-center"><button type="button" onclick="window.toggleAuth('login')" class="text-purple-200 font-bold text-sm">Back to Login</button></div>
+        </div>
+
+        <div id="otpForm" class="glass-card w-full max-w-sm rounded-3xl p-8 shadow-2xl hidden-view text-center fade-in">
+            <div class="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl"><i class="fas fa-envelope text-white"></i></div>
+            <h2 class="text-2xl font-bold text-white mb-2 tracking-wide">VERIFY EMAIL</h2>
+            <p class="text-purple-200 text-sm mb-6">Code sent to<br><span id="displayEmail" class="font-bold text-white"></span></p>
+            <input type="tel" aria-label="OTP Code" id="otpInput" placeholder="00000000" maxlength="8" class="glass-input w-full rounded-xl px-4 py-4 text-center text-2xl font-black tracking-[0.2em] mb-4" oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+            <button type="button" onclick="window.verifyOTP()" id="btnVerifyOTP" class="w-full bg-white text-purple-900 font-black py-4 rounded-xl shadow-lg active:scale-95 text-lg mb-4">Verify Profile</button>
+            <div class="flex justify-between items-center px-2">
+                <button type="button" onclick="window.toggleAuth('register')" class="text-purple-300 text-xs underline">Start Over</button>
+                <button type="button" onclick="window.resendOTP()" id="btnResend" class="text-purple-300 text-xs font-bold underline">Resend Code</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP -->
+    <div id="appView" class="fixed inset-0 flex flex-col hidden-view bg-gray-50">
+        <div class="app-header pt-6 pb-4 px-5 rounded-b-[2rem] shadow-md text-white flex justify-between items-center z-20 flex-shrink-0">
+            <div><h1 class="text-2xl font-brand tracking-widest">ZURI</h1><p class="text-purple-200 text-[9px] font-bold tracking-[0.2em] uppercase mt-0.5">Partner App</p></div>
+            <div class="flex items-center space-x-3">
+                <span id="headerName" class="text-sm font-bold text-purple-100">Hi</span>
+                <button type="button" onclick="window.tglSet(true)" aria-label="Settings" class="bg-white/10 p-2 rounded-full active:scale-90"><i class="fas fa-cog"></i></button>
+            </div>
+        </div>
+
+        <div class="scroll-area pt-4 px-4 relative">
+            <div id="tabHome" class="tab-pane fade-in">
+                <div class="bg-white rounded-2xl p-5 shadow-sm mb-4 border border-gray-100">
+                    <h3 class="text-xs font-bold text-purple-800 mb-3 uppercase flex items-center"><i class="fas fa-crown mr-2"></i> Client Details</h3>
+                    <div class="space-y-3">
+                        <input type="text" aria-label="Client Name" id="custName" placeholder="Client Name" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm font-bold outline-none focus:border-purple-500">
+                        <input type="tel" aria-label="Client Mobile" id="custMobile" placeholder="Mobile (10 Digits)" maxlength="10" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm font-bold font-mono outline-none focus:border-purple-500" oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+                    <h3 class="text-xs font-bold text-gray-400 mb-4 uppercase flex items-center tracking-wider"><i class="fas fa-list-ul mr-2"></i> Treatments</h3>
+                    <div id="serviceList" class="space-y-3" role="list"></div>
+                    <!-- Total Formatting Updated -->
+                    <div class="mt-6 pt-4 border-t border-gray-100 flex justify-between items-end"><span class="text-sm font-bold text-gray-500 uppercase">Total Bill</span><span class="text-4xl font-black text-purple-700">₹<span id="totalAmount">0</span></span></div>
+                </div>
+            </div>
+
+            <div id="tabHistory" class="tab-pane hidden-view fade-in">
+                <div class="flex justify-between items-center mb-4 px-1">
+                    <h2 class="text-xl font-brand font-bold text-purple-900 uppercase">Client List</h2>
+                    <button type="button" onclick="window.fetchHistory()" class="text-xs bg-purple-100 text-purple-700 px-3 py-1.5 rounded-full font-bold active:scale-95">Refresh</button>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-3 mb-6">
+                    <div class="bg-white col-span-2 p-4 rounded-2xl shadow-sm border border-gray-100 flex justify-between items-center">
+                        <div>
+                            <p class="text-[10px] text-gray-400 font-bold uppercase mb-1">Today's Collection</p>
+                            <!-- Indian Locale Formatting applied -->
+                            <h2 class="text-3xl font-black text-green-600">₹<span id="dashToday">0</span></h2>
+                        </div>
+                        <div class="w-12 h-12 bg-green-50 rounded-full flex items-center justify-center text-green-500 text-xl"><i class="fas fa-chart-line"></i></div>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+                        <p class="text-[10px] text-gray-400 font-bold uppercase mb-1">Total Earned</p>
+                        <!-- Indian Locale Formatting applied -->
+                        <h2 class="text-xl font-black text-gray-800">₹<span id="dashTotal">0</span></h2>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+                        <p class="text-[10px] text-gray-400 font-bold uppercase mb-1">Total Bills</p>
+                        <h2 class="text-xl font-black text-purple-600"><span id="dashCount">0</span></h2>
+                    </div>
+                </div>
+
+                <div id="historyList" class="space-y-3"></div>
+            </div>
+            
+            <div id="tabReminder" class="tab-pane hidden-view fade-in">
+                <div class="bg-white rounded-3xl p-8 mb-6 text-center shadow-sm border border-gray-100 mt-4">
+                    <div class="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4"><i class="fas fa-gem text-2xl text-purple-600"></i></div>
+                    <h2 class="text-xl font-brand font-bold text-gray-800">MAGIC INVITE</h2>
+                    <p class="text-gray-500 text-sm mt-2 mb-8">Re-engage clients via WhatsApp.</p>
+                    <div class="bg-gray-50 border border-gray-200 rounded-2xl p-2 mb-4"><input type="tel" aria-label="Mobile Number" id="remMobile" placeholder="10 Digits" maxlength="10" class="w-full bg-transparent px-4 py-3 text-lg font-bold text-center tracking-widest outline-none" oninput="this.value=this.value.replace(/[^0-9]/g,'')"></div>
+                    <button type="button" onclick="window.sendQRem()" class="w-full bg-purple-700 text-white font-bold py-4 rounded-xl shadow-lg active:scale-95"><i class="fas fa-paper-plane mr-2"></i> Send Invite</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="fabContainer" class="absolute left-0 w-full px-5 z-40 fade-in" style="bottom: calc(90px + env(safe-area-inset-bottom));">
+            <button type="button" onclick="window.saveBill()" id="btnSaveText" class="w-full bg-purple-700 text-white font-black py-4 rounded-2xl shadow-[0_8px_20px_-6px_rgba(109,40,217,0.5)] flex items-center justify-center text-lg active:scale-95 opacity-50 pointer-events-none transition-all"><i class="fab fa-whatsapp text-2xl mr-3"></i> Save & Send Bill</button>
+        </div>
+
+        <div class="bg-white border-t border-gray-200 pt-3 px-6 z-50 h-[80px] flex-shrink-0" style="padding-bottom: env(safe-area-inset-bottom);">
+            <div class="flex justify-between items-center max-w-sm mx-auto h-full">
+                <button type="button" onclick="window.switchTab('tabHome')" class="nav-item active flex flex-col items-center w-20" id="nav-tabHome"><i class="fas fa-home text-xl mb-1"></i><span class="text-[10px] font-bold">Home</span></button>
+                <button type="button" onclick="window.switchTab('tabHistory')" class="nav-item text-gray-400 flex flex-col items-center w-20" id="nav-tabHistory"><i class="fas fa-users text-xl mb-1"></i><span class="text-[10px] font-bold">Clients</span></button>
+                <button type="button" onclick="window.switchTab('tabReminder')" class="nav-item text-gray-400 flex flex-col items-center w-20" id="nav-tabReminder"><i class="fas fa-envelope-open-text text-xl mb-1"></i><span class="text-[10px] font-bold">Invite</span></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SETTINGS MODAL -->
+    <div id="settingsSheet" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[50] hidden-view flex justify-end flex-col fade-in">
+        <div class="bg-white rounded-t-[2rem] p-6 mt-auto shadow-2xl" style="padding-bottom: calc(24px + env(safe-area-inset-bottom));">
+            <div class="w-12 h-1.5 bg-gray-200 rounded-full mx-auto mb-6"></div>
+            <h2 class="text-sm font-bold text-gray-500 uppercase tracking-widest mb-4 text-center">Settings</h2>
+            
+            <button type="button" onclick="window.openMngSvc()" class="w-full bg-purple-50 border border-purple-100 text-purple-700 font-bold py-3.5 rounded-2xl active:scale-95 mb-3 flex items-center justify-center"><i class="fas fa-list-ul mr-2"></i> Manage Services</button>
+            
+            <a href="mailto:sachingv27@gmail.com?subject=ZURI Partner Support" class="w-full bg-blue-50 border border-blue-100 text-blue-600 font-bold py-3.5 rounded-2xl active:scale-95 mb-3 flex items-center justify-center"><i class="fas fa-headset mr-2"></i> Contact Support</a>
+            
+            <div class="flex gap-3 mb-3">
+                <button type="button" onclick="window.openInfo('tc')" class="flex-1 bg-gray-50 border border-gray-200 text-gray-600 font-bold py-3.5 rounded-2xl active:scale-95 text-xs"><i class="fas fa-file-contract mr-1"></i> T&C</button>
+                <button type="button" onclick="window.openInfo('pp')" class="flex-1 bg-gray-50 border border-gray-200 text-gray-600 font-bold py-3.5 rounded-2xl active:scale-95 text-xs"><i class="fas fa-user-shield mr-1"></i> Privacy</button>
+            </div>
+
+            <button type="button" onclick="window.logout()" class="w-full bg-red-50 border border-red-100 text-red-600 font-bold py-3.5 rounded-2xl active:scale-95 flex items-center justify-center"><i class="fas fa-sign-out-alt mr-2"></i> Log Out</button>
+            
+            <button type="button" onclick="window.tglSet(false)" class="w-full py-4 mt-2 text-gray-400 font-bold text-sm">Cancel</button>
+        </div>
+    </div>
+
+    <!-- MANAGE SERVICES MODAL -->
+    <div id="mngSvcView" class="fixed inset-0 bg-gray-50 z-[60] hidden-view flex flex-col fade-in">
+        <div class="app-header pt-6 pb-4 px-5 shadow-md text-white flex items-center flex-shrink-0">
+            <button type="button" onclick="window.closeMngSvc()" class="mr-4 text-xl active:scale-90"><i class="fas fa-arrow-left"></i></button>
+            <h2 class="text-xl font-brand font-bold tracking-widest">My Services</h2>
+        </div>
+        <div class="p-4 bg-white border-b border-gray-200 shadow-sm z-10 flex-shrink-0">
+            <div class="flex gap-2">
+                <input type="text" id="newSvcName" placeholder="Service Name" class="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-3 text-sm font-bold outline-none focus:border-purple-500">
+                <input type="number" id="newSvcPrice" placeholder="₹ Price" step="0.01" min="0" class="w-24 bg-gray-50 border border-gray-200 rounded-xl px-3 py-3 text-sm font-bold outline-none focus:border-purple-500">
+                <button type="button" onclick="window.addSvc()" id="btnAddSvc" class="bg-purple-700 text-white px-5 rounded-xl font-black active:scale-95 shadow-md"><i class="fas fa-plus"></i></button>
+            </div>
+        </div>
+        <div id="mngSvcList" class="flex-1 overflow-y-auto p-4 space-y-3" style="padding-bottom: calc(40px + env(safe-area-inset-bottom));"></div>
+    </div>
+
+    <!-- INFO MODAL (For T&C and Privacy Policy) -->
+    <div id="infoModal" class="fixed inset-0 bg-white z-[70] hidden-view flex flex-col fade-in">
+        <div class="app-header pt-6 pb-4 px-5 shadow-md text-white flex items-center flex-shrink-0">
+            <button type="button" onclick="window.closeInfo()" class="mr-4 text-xl active:scale-90"><i class="fas fa-arrow-left"></i></button>
+            <h2 id="infoTitle" class="text-xl font-brand font-bold tracking-widest">Information</h2>
+        </div>
+        <div id="infoContent" class="p-6 overflow-y-auto text-gray-700 text-sm space-y-4" style="padding-bottom: calc(40px + env(safe-area-inset-bottom));">
+            <!-- Dynamic Content -->
+        </div>
+    </div>
+
+    <div id="toast" role="alert" aria-live="assertive"><i id="toastIcon" class="fas fa-check-circle text-green-400 mr-2 text-lg"></i><span id="toastMsg">Success!</span></div>
+
+    <!-- JAVASCRIPT ENGINE -->
+    <script>
+        const sH = () => document.documentElement.style.setProperty('--app-height', `${window.innerHeight}px`);
+        window.addEventListener('resize', sH); sH(); setTimeout(sH, 100); 
+        
+        const SU_URL = "https://wtaryergzlqrtscjrgdo.supabase.co"; 
+        const SU_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind0YXJ5ZXJnemxxcnRzY2pyZ2RvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI2ODE3ODcsImV4cCI6MjA4ODI1Nzc4N30.r5v5C2iWs6gVklZ6Jy1SwhN1qFcMKDQf6F9P2ml7tCg"; 
+        const supabaseClient = window.supabase.createClient(SU_URL, SU_KEY);
+
+        let svcs = []; let pendingReg = null, currentUser = null;
+        const $ = id => document.getElementById(id);
+
+        window.toast = (m, e=false) => { 
+            $('toastMsg').innerText=m; $('toastIcon').className=e?"fas fa-exclamation-circle text-red-400 mr-2 text-lg":"fas fa-check-circle text-green-400 mr-2 text-lg";
+            $('toast').classList.add("show"); setTimeout(()=>$('toast').classList.remove("show"), 3000); 
+        };
+        window.tglSet = s => $('settingsSheet').classList.toggle('hidden-view', !s);
+        window.switchTab = id => { 
+            document.querySelectorAll('.tab-pane').forEach(t=>t.classList.add('hidden-view')); $(id).classList.remove('hidden-view');
+            document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active')); $('nav-'+id).classList.add('active');
+            $('fabContainer').classList.toggle('hidden-view', id!=='tabHome'); if(id==='tabHistory') window.fetchHistory();
+        };
+        window.toggleAuth = v => { $('loginForm').classList.toggle('hidden-view', v!=='login'); $('registerForm').classList.toggle('hidden-view', v!=='register'); $('otpForm').classList.toggle('hidden-view', v!=='otp'); };
+        
+        // Applied formatting here (₹1,50,000)
+        window.calc = () => {
+            let t = svcs.filter(x=>x.s).reduce((a,b)=>a+b.p,0); 
+            $('totalAmount').innerText = t.toLocaleString('en-IN');
+            let f = $('btnSaveText'); if(t > 0) f.classList.remove('opacity-50', 'pointer-events-none'); else f.classList.add('opacity-50', 'pointer-events-none');
+        };
+
+        window.loadSvcs = async () => {
+            try {
+                let {data, error} = await supabaseClient.from('partner_services').select('*').eq('partner_id', currentUser.id).order('created_at', {ascending:true});
+                if(error) throw error;
+                svcs = data ? data.map(d => ({id: d.id, n: d.name, p: parseFloat(d.price), s: false})) : [];
+            } catch(e) { svcs = []; }
+            window.initSvc();
+        };
+
+        window.initSvc = () => {
+            let l = $('serviceList'); if(!l) return; l.innerHTML='';
+            if(!svcs.length) { l.innerHTML = '<div class="text-center text-gray-400 py-6 text-sm">No services added. Go to Settings > Manage Services to create your menu.</div>'; return window.calc(); }
+            svcs.forEach((s, i) => {
+                s.s = false; let d = document.createElement('div');
+                d.className = 'service-card rounded-xl p-3 flex justify-between items-center'; d.tabIndex = 0; d.role = 'checkbox'; d.setAttribute('aria-checked', 'false'); d.dataset.idx = i;
+                let ld = document.createElement('div'); ld.className = 'flex items-center pointer-events-none';
+                let c = document.createElement('div'); c.className = 'custom-checkbox mr-3'; c.innerHTML = `<i class="fas fa-check text-white text-xs hidden"></i>`;
+                let sp = document.createElement('span'); sp.className = 'font-bold text-sm text-gray-600'; sp.innerText = s.n;
+                ld.append(c, sp);
+                let inp = document.createElement('input'); inp.type = 'number'; inp.step = '0.01'; inp.min = '0'; inp.value = s.p;
+                inp.className = 'price-input text-gray-400'; inp.setAttribute('aria-label', s.n + ' price');
+                inp.onclick = e => e.stopPropagation(); inp.oninput = e => { svcs[i].p = Math.max(0, parseFloat(e.target.value) || 0); window.calc(); };
+                d.append(ld, inp);
+                let tg = () => {
+                    s.s = !s.s; d.classList.toggle('selected', s.s); d.setAttribute('aria-checked', s.s);
+                    c.querySelector('i').classList.toggle('hidden', !s.s); sp.className = `font-bold text-sm ${s.s?'text-purple-900':'text-gray-600'}`; inp.className = `price-input ${s.s?'text-purple-700':'text-gray-400'}`;
+                    window.calc();
+                };
+                d.onclick = tg; d.onkeydown = e => { if(e.key==='Enter'||e.key===' ') { e.preventDefault(); tg(); } }; l.appendChild(d);
+            }); window.calc();
+        };
+
+        window.openMngSvc = () => { window.tglSet(false); $('mngSvcView').classList.remove('hidden-view'); window.renderMngSvc(); };
+        window.closeMngSvc = () => { $('mngSvcView').classList.add('hidden-view'); };
+        
+        window.renderMngSvc = () => {
+            let l = $('mngSvcList');
+            if(!svcs.length) return l.innerHTML = '<div class="text-center text-gray-400 py-10 text-sm">Your menu is empty. Add a service above!</div>';
+            l.innerHTML = svcs.map(s => `<div class="bg-white p-3 rounded-xl border border-gray-100 flex justify-between items-center shadow-sm fade-in"><div><p class="font-bold text-gray-800 text-sm">${s.n}</p><p class="text-purple-600 text-xs font-bold">₹${s.p}</p></div><button type="button" onclick="window.delSvc('${s.id}')" class="w-8 h-8 rounded-full bg-red-50 text-red-500 flex items-center justify-center active:scale-90"><i class="fas fa-trash text-xs"></i></button></div>`).join('');
+        };
+
+        window.addSvc = async () => {
+            let n = $('newSvcName').value.trim(), p = parseFloat($('newSvcPrice').value);
+            if(!n || isNaN(p) || p < 0) return window.toast("Enter valid name & price", true);
+            let b=$('btnAddSvc'), og=b.innerHTML; b.innerHTML='<span class="loader border-white border-t-transparent"></span>';
+            try {
+                let {error} = await supabaseClient.from('partner_services').insert([{partner_id: currentUser.id, name: n, price: p}]);
+                if(error) throw error; $('newSvcName').value = ''; $('newSvcPrice').value = '';
+                await window.loadSvcs(); window.renderMngSvc(); window.toast("Added!");
+            } catch(e) { window.toast("Error adding service", true); } b.innerHTML=og;
+        };
+
+        window.delSvc = async (id) => {
+            if(!confirm("Delete this service?")) return;
+            window.toast("Deleting...");
+            try {
+                let {error} = await supabaseClient.from('partner_services').delete().eq('id', id).eq('partner_id', currentUser.id);
+                if(error) throw error; await window.loadSvcs(); window.renderMngSvc(); window.toast("Deleted!");
+            } catch(e) { window.toast("Error deleting", true); }
+        };
+
+        // INFO MODAL LOGIC (T&C and Privacy)
+        window.openInfo = (type) => {
+            window.tglSet(false);
+            $('infoModal').classList.remove('hidden-view');
+            if (type === 'tc') {
+                $('infoTitle').innerText = "Terms & Conditions";
+                $('infoContent').innerHTML = `
+                    <p class="font-bold text-lg mb-2 text-purple-900">1. Acceptance of Terms</p>
+                    <p class="mb-4 text-gray-600">By accessing and using the ZURI Partner App, you agree to comply with and be bound by these terms. If you do not agree, please do not use the app.</p>
+                    <p class="font-bold text-lg mb-2 text-purple-900">2. Service Provision</p>
+                    <p class="mb-4 text-gray-600">ZURI provides salon management software "as-is". We are not responsible for disputes between you and your clients.</p>
+                    <p class="font-bold text-lg mb-2 text-purple-900">3. User Responsibilities</p>
+                    <p class="mb-4 text-gray-600">You are responsible for maintaining the confidentiality of your account credentials and for all activities that occur under your account.</p>
+                `;
+            } else if (type === 'pp') {
+                $('infoTitle').innerText = "Privacy Policy";
+                $('infoContent').innerHTML = `
+                    <p class="font-bold text-lg mb-2 text-purple-900">1. Information We Collect</p>
+                    <p class="mb-4 text-gray-600">We collect your registered email, mobile number, and salon details to authenticate your account and provide you with our services.</p>
+                    <p class="font-bold text-lg mb-2 text-purple-900">2. How We Use Your Data</p>
+                    <p class="mb-4 text-gray-600">Your client data and billing history are strictly isolated using Database Row Level Security (RLS). ZURI cannot and will not share or sell your private client list to third parties.</p>
+                    <p class="font-bold text-lg mb-2 text-purple-900">3. Data Deletion</p>
+                    <p class="mb-4 text-gray-600">You may request the deletion of your account and all associated data at any time by contacting our support team.</p>
+                `;
+            }
+        };
+        window.closeInfo = () => $('infoModal').classList.add('hidden-view');
+
+        window.reg = async () => {
+            let n=$('regName').value.trim(), s=$('regShop').value.trim(), m=$('regMobile').value.trim(), e=$('regEmail').value.trim(), p=$('regPass').value;
+            if(!/^[a-zA-Z\s]{2,50}$/.test(n)) return window.toast("Enter a valid name", true);
+            if(m.length!==10 || !/^[0-9]+$/.test(m)) return window.toast("Enter valid 10 digit mobile", true);
+            if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return window.toast("Enter valid email", true);
+            if(p.length < 6) return window.toast("Password must be 6+ chars", true);
+            let b=$('btnRegister'), og=b.innerText; b.innerHTML='<span class="loader border-white border-t-transparent"></span>';
+            try {
+                let {data:x, error:re} = await supabaseClient.rpc('get_email_by_mobile', {p_mobile:m}); if(re) throw re;
+                if(x && String(x).trim()!=='') { window.toast("Mobile exists", true); b.innerText=og; return; }
+                let {error} = await supabaseClient.auth.signUp({email:e, password:p}); if(error) throw error;
+                pendingReg = {n,s,m,e}; $('displayEmail').innerText=e; window.toggleAuth('otp');
+            } catch(err) { window.toast(err.message||"Error", true); } b.innerText=og;
+        };
+
+        window.resendOTP = async () => {
+            let b = $('btnResend'); b.innerText = "Sending...";
+            try {
+                let {error} = await supabaseClient.auth.resend({type: 'signup', email: pendingReg.e});
+                if(error) throw error; window.toast("Code resent!");
+                b.innerText = "Code Sent"; setTimeout(()=>b.innerText="Resend Code", 60000);
+            } catch(e) { window.toast(e.message, true); b.innerText = "Resend Code"; }
+        };
+
+        window.verifyOTP = async () => {
+            let o=$('otpInput').value.trim(); 
+            if(o.length < 6) return window.toast("Enter the full code", true);
+            let b=$('btnVerifyOTP'), og=b.innerText; b.innerHTML='<span class="loader border-purple-900 border-t-transparent"></span>';
+            try {
+                let {data:ad, error:ae} = await supabaseClient.auth.verifyOtp({email:pendingReg.e, token:o, type:'signup'}); if(ae) throw ae;
+                let {error:de} = await supabaseClient.from('partners').insert([{id:ad.user.id, full_name:pendingReg.n, shop_name:pendingReg.s, mobile:pendingReg.m, email:pendingReg.e}]); if(de) throw de;
+                localStorage.setItem('z_shop', pendingReg.s || "Salon"); localStorage.setItem('z_name', pendingReg.n || "Partner"); 
+                window.toast("Created!"); setTimeout(() => window.location.reload(), 1000);
+            } catch(err) { window.toast(err.message||"Error", true); b.innerText=og; }
+        };
+
+        window.login = async () => {
+            let m=$('loginMobile').value.trim(), p=$('loginPass').value;
+            if(m.length!==10 || !p) return window.toast("Invalid details", true);
+            let b=$('btnLogin'), og=b.innerText; b.innerHTML='<span class="loader border-purple-900 border-t-transparent"></span>';
+            try {
+                let {data:e, error:fe} = await supabaseClient.rpc('get_email_by_mobile', {p_mobile:m}); if(fe) throw fe;
+                if(!e||String(e).trim()==='') { window.toast("Account not found", true); b.innerText=og; return; }
+                let {data:ad, error:ae} = await supabaseClient.auth.signInWithPassword({email:e, password:p}); if(ae) throw ae;
+                let {data:pr} = await supabaseClient.from('partners').select('full_name,shop_name').eq('id',ad.user.id).single();
+                localStorage.setItem('z_name', pr?.full_name || "Partner"); localStorage.setItem('z_shop', pr?.shop_name || "Salon");
+                window.toast("Welcome!");
+            } catch(err) { window.toast("Login Error", true); b.innerText=og; }
+        };
+        
+        window.logout = async () => { await supabaseClient.auth.signOut(); localStorage.clear(); window.location.reload(); };
+
+        window.saveBill = async () => {
+            if(!currentUser) return;
+            let n=$('custName').value.trim(), m=$('custMobile').value.trim(), t=parseFloat($('totalAmount').innerText.replace(/,/g, ''));
+            let sel = svcs.filter(x=>x.s).map(x=>x.n).join(', ');
+            if(m.length!==10) return window.toast("Enter 10-digit mobile",true);
+            if(!sel || t<=0) return window.toast("Select treatment",true);
+            let b=$('btnSaveText'), og=b.innerHTML; b.innerHTML='<span class="loader border-white border-t-transparent"></span> Saving...';
+            try {
+                let {error} = await supabaseClient.from('bills').insert([{partner_id:currentUser.id, client_name:n||"Client", client_mobile:m, treatments:sel, total:t, date_str:new Date().toLocaleDateString('en-GB')}]);
+                if(error) throw error; window.toast("Saved!");
+                window.open(`https://api.whatsapp.com/send?phone=91${m}&text=${encodeURIComponent(`*${localStorage.getItem('z_shop')||"Zuri Salon"} Bill*\n\nHello ${n||"Client"},\nTreatments: ${sel}\nTotal: ₹${t}\n\nSee you next month! ✨`)}`, '_blank');
+                $('custName').value=''; $('custMobile').value=''; svcs.forEach(x=>x.s=false); window.initSvc();
+            } catch(err) { window.toast("Error saving", true); } b.innerHTML=og;
+        };
+
+        window.fetchHistory = async () => {
+            if(!currentUser) return; let list=$('historyList'); list.innerHTML='<div class="text-center py-10"><span class="loader border-purple-600 border-t-transparent"></span></div>';
+            try {
+                let {data:b, error} = await supabaseClient.from('bills').select('*').eq('partner_id',currentUser.id).order('created_at', {ascending:false}).limit(50);
+                if(error) throw error; list.innerHTML=''; 
+                
+                let tot=0, todayTot=0;
+                let todayStr = new Date().toLocaleDateString('en-GB');
+
+                if(!b.length) {
+                    $('dashTotal').innerText="0"; $('dashCount').innerText="0"; $('dashToday').innerText="0";
+                    return list.innerHTML='<div class="text-center text-gray-400 py-10">No bills.</div>';
+                }
+                
+                b.forEach((d,i) => {
+                    let billTotal = parseFloat(d.total);
+                    tot += billTotal;
+                    if(d.date_str === todayStr) todayTot += billTotal;
+
+                    let diff = Math.floor((Date.now() - new Date(d.created_at)) / 86400000);
+                    let el = document.createElement('div'); el.className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm mb-3 fade-in";
+                    
+                    // FIX 1 & FIX 2: Added safety fallback for invoice number and Indian Number Formatting for bill totals
+                    el.innerHTML=`<div class="flex justify-between items-start"><div><div class="text-[10px] text-gray-400 font-bold uppercase">BILL #${d.invoice_number || "-"}</div><div class="font-bold text-gray-800">${d.client_name}</div><div class="text-[11px] text-gray-400">${d.date_str} • <span class="text-purple-600 font-bold">₹${billTotal.toLocaleString('en-IN')}</span></div><div class="text-[11px] text-purple-400 font-medium">${d.treatments}</div></div></div><div class="mt-3 pt-3 border-t border-gray-50 text-right">${diff>=30?`<button type="button" onclick="window.remind('${d.client_name}','${d.client_mobile}')" class="text-xs bg-green-50 text-green-600 font-bold px-3 py-1.5 rounded-lg active:scale-95 border border-green-100">Send 30-Day Reminder</button>`:`<span class="text-[10px] text-gray-400">Visited ${diff} days ago</span>`}</div>`;
+                    list.appendChild(el);
+                });
+                
+                // Applied Indian number formatting to dashboard stats
+                $('dashTotal').innerText = tot.toLocaleString('en-IN'); 
+                $('dashCount').innerText = b.length;
+                $('dashToday').innerText = todayTot.toLocaleString('en-IN');
+
+            } catch(e) { list.innerHTML='<div class="text-center text-red-500 py-10">Error</div>'; }
+        };
+
+        window.remind = (n,m) => window.open(`https://api.whatsapp.com/send?phone=91${m}&text=${encodeURIComponent(`Hello ${n||"Client"}! ✨\nIt's been 30 days since your visit to ${localStorage.getItem('z_shop')||"Zuri"}.\nReply to book! 💆‍♀️`)}`, '_blank');
+        
+        // FIX 3: Highly engaging WhatsApp invite message
+        window.sendQRem = () => { 
+            let m=$('remMobile').value; 
+            if(m.length===10 && /^[0-9]+$/.test(m)) {
+                let shopName = localStorage.getItem('z_shop') || "ZURI Salon";
+                let msg = `Hello! ✨\n\nWe miss you at ${shopName}.\nBook your next appointment today 💇‍♀️`;
+                window.open(`https://api.whatsapp.com/send?phone=91${m}&text=${encodeURIComponent(msg)}`, '_blank'); 
+            } else {
+                window.toast("Enter 10 digit mobile", true); 
+            }
+        };
+
+        supabaseClient.auth.onAuthStateChange((evt, session) => {
+            if(session) {
+                currentUser = session.user; $('authView').classList.add('hidden-view'); $('appView').classList.remove('hidden-view');
+                if(localStorage.getItem('z_name')) $('headerName').innerText="Hi, "+localStorage.getItem('z_name').split(' ')[0];
+                window.loadSvcs(); window.fetchHistory();
+            } else { 
+                currentUser = null; $('authView').classList.remove('hidden-view'); $('appView').classList.add('hidden-view'); window.toggleAuth('login'); 
+            }
+        });
+    </script>
+</body>
+</html>
